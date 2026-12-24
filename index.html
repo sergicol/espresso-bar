@@ -88,6 +88,16 @@ button{cursor:pointer}
 .send :focus-visible{outline-color:var(--pine)}
 .send .alt:focus-visible{outline-color:#fff}
 
+/* Host's phone setup, at #phone */
+.phone{min-height:100vh;background:var(--pine);color:#fff;padding:34px 0 48px}
+.phone .wrap{max-width:520px;display:grid;gap:22px}
+.phone h1{font-size:clamp(34px,9.5vw,48px)}
+.phone p{font-size:17px}
+#links{display:grid;gap:14px}
+.phone .go{display:grid;place-items:center;text-align:center;text-decoration:none;background:var(--red)}
+.phone .go.alt{background:#fff;color:var(--ink)}
+.phone :focus-visible{outline-color:#fff}
+
 /* Printable sign, at #sign */
 .sign{background:var(--pine);color:#fff;min-height:100vh}
 .tools{background:#fff;color:var(--ink);padding:14px 0}
@@ -114,6 +124,7 @@ button{cursor:pointer}
 <script>
 /* ===== EDIT YOUR MENU HERE =====
    topic and servers: where orders go. In the ntfy app, add this topic once for each server.
+   The easy way: open the menu's address with #phone on the end, on your Android phone.
    Orders go to the first server. If it doesn't answer, they go to the next one.
    The main ntfy.sh server can't be used here: it refuses messages sent from other websites.
    Delete a line to take something off the menu (for example, when you run out). */
@@ -225,6 +236,16 @@ const BAR = {
     <button type="button" class="go alt" id="again">Order another drink</button>
   </div></section>
 </div>
+
+<main class="phone" id="phone" hidden>
+  <div class="wrap">
+    <h1>Get orders on your phone</h1>
+    <p>For the host only. Open this on the Android phone that has the ntfy app, then tap both buttons. Come back here after the first one.</p>
+    <div id="links"></div>
+    <p>Each tap opens ntfy with the topic added. If your phone asks which app to use, choose ntfy.</p>
+    <a class="go alt" href="#">Place a test order</a>
+  </div>
+</main>
 
 <div class="sign" id="sign" hidden>
   <div class="tools"><div class="wrap"><p id="sign-help">Print this, or show it on a tablet. The code opens your menu.</p><button type="button" class="go" id="print">Print sign</button></div></div>
@@ -359,10 +380,13 @@ $("again").addEventListener("click", () => {
   form.reset(); $("name").value = store.get(); paint(); show(false);
 });
 
+/* ---------- Host's phone setup: add #phone to the menu's address ---------- */
+$("links").innerHTML = BAR.servers.map((s, i) => `<a class="go" href="${esc(`ntfy://${new URL(s).host}/${BAR.topic}?display=${encodeURIComponent(i ? "Espresso bar backup" : "Espresso bar")}`)}">${i ? "Add the backup server" : "Add the main server"}</a>`).join("");
+
 /* ---------- Printable sign: add #sign to the menu's address ---------- */
 const drawSign = () => {
-  const on = location.hash === "#sign";
-  $("bar").hidden = on; $("sign").hidden = !on;
+  const on = location.hash === "#sign", phone = location.hash === "#phone";
+  $("bar").hidden = on || phone; $("sign").hidden = !on; $("phone").hidden = !phone;
   if (!on) return;
   const url = location.href.split("#")[0];
   $("list").innerHTML = `<b>On the menu</b><p>${BAR.drinks.map(d => esc(d.name)).join(", ")}</p><b>Make it yours</b><p>${BAR.milks.map(m => esc(m.name)).join(" or ")}. ${BAR.creams.map((c, i) => esc(i ? c.name.toLowerCase() : c.name)).join(" or ")} sweet cream.</p>`;
