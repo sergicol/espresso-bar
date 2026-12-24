@@ -113,10 +113,13 @@ button{cursor:pointer}
 
 <script>
 /* ===== EDIT YOUR MENU HERE =====
-   topic: where orders go. Subscribe to this exact name in the ntfy app on your phone.
+   topic and servers: where orders go. In the ntfy app, add this topic once for each server.
+   Orders go to the first server. If it doesn't answer, they go to the next one.
+   The main ntfy.sh server can't be used here: it refuses messages sent from other websites.
    Delete a line to take something off the menu (for example, when you run out). */
 const BAR = {
   topic: "elephant-espresso-y9c24m98zw53",
+  servers: ["https://ntfy.adminforge.de/", "https://ntfy.hostux.net/"],
   drinks: [
     // milk:true asks for a milk. layers draw the cup, bottom to top.
     { name: "Latte",      about: "Lots of steamed milk, a little foam", milk: true,  size: 1,   layers: [["shot", .2], ["milk", .58], ["foam", .1]] },
@@ -308,6 +311,16 @@ $("specials").addEventListener("click", e => {
 
 /* ---------- Send ---------- */
 const need = (key, where, focus) => { $("e-" + key).hidden = false; where.scrollIntoView({ behavior: calm ? "auto" : "smooth" }); focus.focus({ preventScroll: true }); };
+const post = async body => {
+  for (const server of BAR.servers) {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
+    try {
+      const r = await fetch(server, { method: "POST", signal: stop.signal, body });
+      if (r.ok) return;
+    } catch {} finally { clearTimeout(timer); }
+  }
+  throw new Error("No server took the order");
+};
 let busy = false;
 form.addEventListener("submit", async e => {
   e.preventDefault();
@@ -320,10 +333,8 @@ form.addEventListener("submit", async e => {
   busy = true; $("go").disabled = true; $("go").textContent = "Sending…"; $("fail").hidden = true;
   const lines = [o.extras.join(", ") || "No milk, no sweet cream"];
   if (o.note) lines.push("Note: " + o.note);
-  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
   try {
-    const r = await fetch("https://ntfy.sh/", { method: "POST", signal: stop.signal, body: JSON.stringify({ topic: BAR.topic, title: `${o.drink.name} for ${o.name}`, message: lines.join("\n"), tags: ["coffee"], priority: 4 }) });
-    if (!r.ok) throw new Error(r.status);
+    await post(JSON.stringify({ topic: BAR.topic, title: `${o.drink.name} for ${o.name}`, message: lines.join("\n"), tags: ["coffee"], priority: 4 }));
     store.set(o.name);
     $("d-name").textContent = o.name;
     $("d-what").textContent = o.drink.name;
@@ -333,7 +344,7 @@ form.addEventListener("submit", async e => {
     $("fail").textContent = "That didn’t go through. Try again, or show this screen to your host.";
     $("fail").hidden = false;
   } finally {
-    clearTimeout(timer); busy = false; $("go").disabled = false; $("go").textContent = "Send my order";
+    busy = false; $("go").disabled = false; $("go").textContent = "Send my order";
   }
 });
 
